@@ -70,13 +70,12 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   unset), `claude` / `codex` (wrappers: check the proxy's `/readyz`, then route
   through it via `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL`; abort with `headroom
   install status` if the proxy is down — `HEADROOM_OFF=1` bypasses,
-  `--version`/`--help` skip the check. Once routed, launch is backed by a tmux
-  session: resumes the matching session for the current directory — git repos
-  match by `git rev-parse --show-toplevel`, so any subdirectory finds it —
-  prompts via `fzf` if several match, or starts a new one if none do; already
-  inside tmux it runs in the current pane instead, so split a pane and start an agent there;
-  `HEADROOM_OFF=1`/`--version`/`--help` skip tmux too; `CLAUDE_TEAMS=1 claude` opts in to experimental agent teams, teammates open as tmux panes), `agy` (Antigravity CLI: same tmux
-  resume/create, but no Headroom routing; `-p`/`--print`/subcommands stay direct), `bentopdf start|stop|update|status`
+  `--version`/`--help` skip the check. Inside Herdr or tmux, agents run in the current pane. In a plain
+  terminal, the wrapper resumes a same-tool tmux session started at the current worktree
+  root (physical folder outside Git), prompts for multiple matches, or creates one.
+  `CLAUDE_TEAMS=1 claude` enables experimental agent teams; use tmux for the configured
+  teammate split-pane workflow), `agy` (same pane and session behavior, skips Headroom;
+  help, version, print mode and supported subcommands run directly), `bentopdf start|stop|update|status`
   (manages the `bentopdf-service` Docker container, port 3000; `start` creates
   it on first run with `--restart unless-stopped`, `update` pulls the latest
   image and recreates it), `tokens list|show NAME|set NAME|validate [NAME]` (view
@@ -84,6 +83,14 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   last 4 chars, print one in full, or set one via hidden prompt +
   `security add-generic-password`; `validate` runs each token's `validator` from the map and warns
   for tokens without one).
+- **Project sessions**: run `tmux-pick` from any project subdirectory. It lists session
+  names and starting paths across the main checkout and all linked worktrees. Separate
+  clones have separate lists. Outside Git, it matches the exact physical folder.
+  Select a session to attach (or switch clients inside tmux), select **New session**
+  to open a shell at this worktree's root, or press Esc to cancel. With no matches it
+  opens the shell immediately. Run `herdr` from a shell and launch `claude`, `codex`,
+  or `agy` in its panes. Ghostty's configured split chords target tmux; standalone
+  Herdr defaults to Ctrl-B then `v` or `-` for splits.
 - **Navigation**: zoxide (`z`/`zi`, `j` alias).
 
 ## Everyday commands

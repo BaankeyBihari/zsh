@@ -119,16 +119,18 @@ ZDOTDIR=~/.config/zsh zsh -i -c 'alias ll; command -v starship'   # smoke-test a
 - **`claude` and `codex` are guarded Headroom wrappers.** They require the local proxy to
   pass `/readyz`, then set the provider-specific base URL for that process. Set
   `HEADROOM_OFF=1` for an intentional direct launch; help and version calls stay direct.
-  Routed launches run inside tmux via `_tmux_attach_or_run`: it resumes the session
-  already running for the current directory (git repos match by
-  `git rev-parse --show-toplevel`, so any subdirectory finds it), prompts with `fzf`
-  when several match, or starts a new session when none do. Already inside tmux (`$TMUX`) it
-  runs the agent in the current pane — pane splits are tmux's (`prefix`+`|`/`-`), triggered from
-  Ghostty's `cmd+d>s`/`cmd+d>v` chords (`text:\x02…` shims in `ghostty/config.ghostty`).
-  `CLAUDE_TEAMS=1 claude` opts in to agent teams (sets `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` for that
-  process only — experimental, multiplies token cost); teammates split into panes of the same tmux
-  session and inherit the Headroom route. `tmux/tmux.conf` adds pane labels and layout binds for them. `agy` (Antigravity CLI) gets
-  the same tmux backing but no Headroom routing/proxy check; `-p`/`--print` and subcommands stay direct.
+  Inside Herdr (`HERDR_ENV=1`) or tmux (`$TMUX`), run in the current pane.
+  Elsewhere, `_tmux_attach_or_run` resumes a same-tool session with a matching starting
+  directory (worktree root or physical non-Git folder), prompts on multiple matches,
+  or creates one. `agy` shares this launch behavior and skips Headroom; print mode,
+  help/version and supported subcommands stay direct. `CLAUDE_TEAMS=1 claude` enables
+  experimental teams for that process. The configured teammate split workflow and
+  Ghostty split chords use tmux.
+- **`tmux-pick` groups linked worktrees.** Use tmux's session starting directory and
+  Git's absolute common directory to include sessions from the same repository.
+  Outside Git, match the exact physical directory. Offer existing sessions and a
+  fresh shell at the invoking worktree root, creating immediately on zero matches.
+  Inside tmux, switch the client. Launch `herdr` from a shell and run agents in its panes.
 - **Some tool config lives outside this repo's substrate**: delta is wired as git pager via
   `git config --global` (`~/.gitconfig`) — not snapshot-protected; undo with
   `git config --global --unset`.

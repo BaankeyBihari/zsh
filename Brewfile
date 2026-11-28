@@ -5,7 +5,8 @@
 brew "zsh"
 brew "git"
 brew "starship"
-brew "tmux"        # backs `claude`/`codex` sessions in config/80-functions.zsh
+brew "tmux"
+brew "herdr"
 
 # Rust toolchain
 brew "rust"

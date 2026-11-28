@@ -161,51 +161,64 @@ toggle-headroom() {
   fi
 }
 
-# _tmux_attach_or_run — shared by claude/codex: resume a matching tmux session
-# for this directory if one exists, else start a new one running $cmd there.
-# Match = same tool (session name prefixed "$tool-") + same target path: git
-# repos match by `git rev-parse --show-toplevel` (any subdirectory finds the
-# session rooted at the repo), everything else by ${PWD:A} (resolved, so a
-# symlinked path like macOS's /tmp -> /private/tmp still matches tmux's own
-# physical pane_current_path). tmux tracks each pane's live cwd itself, so no
-# manual path-tagging is needed.
-# 0 matches -> new session. 1 -> attach. 2+ -> pick via fzf. No tmux installed
-# -> run $cmd directly, same as before this existed. Already inside tmux ($TMUX)
-# -> also run $cmd directly, in the current pane: that is how an agent starts in
-# a split pane instead of switching to another session. The scan-then-create
-# window is flock'd per tool+dir (zsh/system, no new dependency) so two
-# near-simultaneous launches from the same place resume each other instead of
-# both creating a session -- lock lives in $TMPDIR, not $HOME: it's only
-# needed for this instant, nothing to clean up afterward.
+# One row per session. A folder picker spans linked worktrees; an agent shortcut
+# resumes only its own sessions started at the invoking worktree root.
+_tmux_matches() {
+  local target="$1" tool="$2" common="" session_id name start session_common
+  if [[ -z "$tool" ]]; then
+    common="$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
+  fi
+  while IFS=$'\t' read -r session_id name start; do
+    if [[ -n "$tool" ]]; then
+      [[ "$name" == "$tool"-* && "${start:A}" == "$target" ]] || continue
+    elif [[ "${start:A}" != "$target" ]]; then
+      [[ -n "$common" ]] || continue
+      session_common="$(git -C "$start" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || continue
+      [[ "${session_common:A}" == "${common:A}" ]] || continue
+    fi
+    print -r -- "$session_id"$'\t'"$name"$'\t'"$start"
+  done < <(tmux list-sessions -F $'#{session_id}\t#{session_name}\t#{session_path}' 2>/dev/null)
+}
+
+# tmux-pick — attach to this project's sessions or start a shell in this worktree.
+tmux-pick() {
+  if (( $# )); then print -u2 'usage: tmux-pick'; return 2; fi
+  local target row session_id
+  local -a matches
+  target="$(git rev-parse --show-toplevel 2>/dev/null)" || target="${PWD:A}"
+  matches=("${(@f)$(_tmux_matches "${target:A}" '')}")
+  if [[ -n "${matches[1]}" ]]; then
+    row="$(printf '%s\n' "${matches[@]}" $'new\tNew session' |
+      fzf +m --delimiter=$'\t' --with-nth=2.. --prompt='tmux session> ')" || return 1
+    session_id="${row%%$'\t'*}"
+  fi
+  if [[ -z "$session_id" || "$session_id" == new ]]; then
+    session_id="$(tmux new-session -dP -F '#{session_id}' -c "$target")" || return
+  fi
+  if [[ -n "${TMUX:-}" ]]; then
+    tmux switch-client -t "$session_id"
+  else
+    tmux attach-session -t "$session_id"
+  fi
+}
+
 _tmux_attach_or_run() {
   local tool="$1" cmd="$2"
-  if ! command -v tmux >/dev/null 2>&1 || [[ -n "$TMUX" ]]; then
+  if [[ "${HERDR_ENV:-}" == 1 || -n "${TMUX:-}" ]] || ! command -v tmux >/dev/null 2>&1; then
     eval "$cmd"
     return
   fi
-  local target
+  local target session_id row base name lockfd
+  local -a matches
   target="$(git rev-parse --show-toplevel 2>/dev/null)" || target="${PWD:A}"
 
-  local -a matches
-  local name lockfd
+  # Serialize discovery and naming, including same-basename worktrees.
+  local lockfile="${TMPDIR:-/tmp}/tmux-attach-$UID-$tool.lock"
+  zmodload zsh/system && : >> "$lockfile" && zsystem flock -f lockfd "$lockfile" || return 1
   {
-    zmodload zsh/system
-    local lockfile="${TMPDIR:-/tmp}/tmux-attach-$tool-${target//[^A-Za-z0-9_-]/-}.lock"
-    : >> "$lockfile" 2>/dev/null   # zsystem flock needs the file to already exist
-    zsystem flock -f lockfd "$lockfile"
-
-    local sess cwd
-    while IFS=$'\t' read -r sess cwd; do
-      [[ "$sess" == "$tool"-* && "$cwd" == "$target" ]] && matches+=("$sess")
-    done < <(tmux list-panes -a -F '#{session_name}	#{pane_current_path}' 2>/dev/null)
-    matches=(${(u)matches})
-
-    if (( $#matches == 1 )); then
-      name="$matches[1]"
-    elif (( $#matches > 1 )); then
-      name="$(printf '%s\n' "${matches[@]}" | fzf --prompt="$tool session> ")"
-    else
-      local base="${target:t}"
+    matches=("${(@f)$(_tmux_matches "${target:A}" "$tool")}")
+    if [[ -z "${matches[1]}" ]]; then
+      base="${target:t}"
       base="${base//[^A-Za-z0-9_-]/-}"
       name="$tool-$base"
       local i=2
@@ -213,14 +226,19 @@ _tmux_attach_or_run() {
         name="$tool-$base-$i"
         (( i++ ))
       done
-      tmux new-session -d -s "$name" -c "$target" "$cmd"
+      session_id="$(tmux new-session -dP -F '#{session_id}' -s "$name" -c "$target" "$cmd")" || return
     fi
   } always {
-    exec {lockfd}>&- 2>/dev/null
+    exec {lockfd}>&-
   }
-  [[ -n "$name" ]] || return 1
-
-  tmux attach -t "$name"
+  if [[ -z "$session_id" ]]; then
+    row="$matches[1]"
+    if (( $#matches > 1 )); then
+      row="$(printf '%s\n' "${matches[@]}" | fzf +m --delimiter=$'\t' --with-nth=2.. --prompt="$tool session> ")" || return 1
+    fi
+    session_id="${row%%$'\t'*}"
+  fi
+  tmux attach-session -t "$session_id"
 }
 
 # claude — wrapper that routes the CLI through the local Headroom proxy. Unlike
@@ -527,8 +545,10 @@ FUNCTIONS
   benchmark <cmd…>    hyperfine with warmup
   logit [-p] [-n slug] <cmd…>  capture output to ~/.cache/captures; logit -l = newest
   toggle-headroom     route Anthropic/OpenAI via the Headroom proxy; again = unset
-  claude codex agy    tmux-backed, resumable (HEADROOM_OFF=1 = direct)
-  CLAUDE_TEAMS=1 claude  opt-in agent teams; teammates split into tmux panes
+  tmux-pick           attach across linked worktrees or start a shell in this worktree
+  herdr               open Herdr, then launch agents in its panes
+  claude codex agy    run in a Herdr/tmux pane or resume tmux (HEADROOM_OFF=1 = direct)
+  CLAUDE_TEAMS=1 claude  opt-in agent teams; split-pane workflow uses tmux
   tokens [list|show|set <name>|validate [name]]  keychain-backed API tokens
   bentopdf start|stop|update|status  PDF tool container
 EOS
