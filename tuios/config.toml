@@ -120,6 +120,9 @@
 [appearance]
 theme = "catppuccin_mocha"
 
+[screenshot]
+font_family = "MesloLGS Nerd Font Mono"
+
 [startup]
 tiled = true
 daemon = true

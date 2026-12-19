@@ -64,7 +64,7 @@ cask "localstack/tap/lstk"
 # Terminal
 cask "ghostty"
 
-# Nerd Font — required glyphs for the starship pastel-powerline prompt.
+# Nerd Font — required glyphs for the starship catppuccin-powerline prompt.
 # Ghostty: ghostty/config.ghostty sets `font-family = "MesloLGS Nerd Font Mono"`.
 cask "font-meslo-lg-nerd-font"
 

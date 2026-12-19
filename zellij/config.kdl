@@ -35,7 +35,7 @@ load_plugins {
     }
 }
 web_client {
-    font "monospace"
+    font "MesloLGS Nerd Font Mono"
 }
 
 // Use a simplified UI without special fonts (arrow glyphs)
