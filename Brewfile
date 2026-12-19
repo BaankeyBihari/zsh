@@ -5,8 +5,8 @@
 brew "zsh"
 brew "git"
 brew "starship"
-brew "tmux"
-brew "herdr"
+brew "zellij"            # terminal multiplexer; `zj` attaches or creates the main session
+brew "tuios"             # sibling multiplexer to zellij; never nested (guards in 80-functions.zsh)
 
 # Rust toolchain
 brew "rust"
@@ -73,6 +73,7 @@ cask "jordanbaird-ice"
 cask "maccy"
 cask "sublime-text"
 cask "swift-quit"
+cask "zed"
 
 # Google Antigravity — agent orchestration platform, IDE, and terminal CLI.
 cask "antigravity"        # Antigravity.app — agent orchestration platform

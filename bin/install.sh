@@ -180,8 +180,6 @@ copy_file "$REPO/starship/starship.toml" "$CONFIG_HOME/starship.toml"
 copy_file "$REPO/config/local-exports.zsh" "$ZDOTDIR_TARGET/local-exports.zsh"
 # Renamed from local-secrets.zsh; the snapshot at the top of this run holds the old copy.
 rm -f "$ZDOTDIR_TARGET/local-secrets.zsh"
-mkdir -p "$CONFIG_HOME/tmux"
-copy_file "$REPO/tmux/tmux.conf" "$CONFIG_HOME/tmux/tmux.conf"
 mkdir -p "$GHOSTTY_DIR"
 copy_file "$REPO/ghostty/config.ghostty" "$GHOSTTY_DIR/config.ghostty"
 mkdir -p "$CONFIG_HOME/mani"

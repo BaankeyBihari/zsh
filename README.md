@@ -26,9 +26,8 @@ config/    → ~/.config/zsh/                 (.zshrc + .zshenv drivers and loca
              copied to the root; NN-*.zsh fragments copied into ~/.config/zsh/zsh.d/)
              config/tokens-map.yaml → managed section of ~/.config/tokens/map.yaml
 starship/  → ~/.config/starship.toml
-tmux/      → ~/.config/tmux/tmux.conf      (status bar + mouse/focus/clipboard + split/layout/agent-team pane binds; per-agent logo from session-name prefix)
 ghostty/   → ~/Library/Application Support/com.mitchellh.ghostty/config.ghostty
-             (font, tabs, quick terminal; cmd+d/cmd+shift+e/f/cmd+alt+arrows send tmux split binds)
+             (font, tabs, quick terminal; splits live in zellij / tuios)
 mani/      → ~/.config/mani/tasks.yaml     (global sync/create-work/pull-work/push-work/rebase-work/clean-work tasks; worktrees live in Work/Work-<workspace>-<slug>/<repo> and are grouped in Gita as <workspace>-<slug>; imported by
              each project's own mani.yaml)
 Brewfile     provisioned tools/apps
@@ -56,8 +55,8 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   (incompatible CLIs); use `fd` directly.
 - **git**: delta as pager (syntax-highlighted diffs; configured in `~/.gitconfig`, outside
   this repo's snapshots).
-- **Functions** (`config/80-functions.zsh`): `cheat` (quick reference for tmux/Ghostty
-  navigation + split keys, fzf keys, aliases, functions, the mani/gita workflow; `cheat keys|aliases|funcs|work`), `manigen` (clone repo URLs flat into
+- **Functions** (`config/80-functions.zsh`): `cheat` (quick reference for Ghostty/zellij/tuios
+  keys, fzf keys, aliases, functions, the mani/gita workflow; `cheat keys|aliases|funcs|work`), `manigen` (clone repo URLs flat into
   the cwd, then generate/refresh `mani.yaml` from every git dir found there —
   run with no args to just rescan after a manual clone/init; skips `Work/`),
   `work-new <slug>` (fzf multi-select repos, then `mani run create-work --projects` on just those; re-run on an existing slug to add repos, already-added ones are hidden),
@@ -70,12 +69,8 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   unset), `claude` / `codex` (wrappers: check the proxy's `/readyz`, then route
   through it via `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL`; abort with `headroom
   install status` if the proxy is down — `HEADROOM_OFF=1` bypasses,
-  `--version`/`--help` skip the check. Inside Herdr or tmux, agents run in the current pane. In a plain
-  terminal, the wrapper resumes a same-tool tmux session started at the current worktree
-  root (physical folder outside Git), prompts for multiple matches, or creates one.
-  `CLAUDE_TEAMS=1 claude` enables experimental agent teams; use tmux for the configured
-  teammate split-pane workflow), `agy` (same pane and session behavior, skips Headroom;
-  help, version, print mode and supported subcommands run directly), `bentopdf start|stop|update|status`
+  `--version`/`--help` skip the check. They launch in place.
+  `CLAUDE_TEAMS=1 claude` enables experimental agent teams), `bentopdf start|stop|update|status`
   (manages the `bentopdf-service` Docker container, port 3000; `start` creates
   it on first run with `--restart unless-stopped`, `update` pulls the latest
   image and recreates it), `tokens list|show NAME|set NAME|validate [NAME]` (view
@@ -83,14 +78,9 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   last 4 chars, print one in full, or set one via hidden prompt +
   `security add-generic-password`; `validate` runs each token's `validator` from the map and warns
   for tokens without one).
-- **Project sessions**: run `tmux-pick` from any project subdirectory. It lists session
-  names and starting paths across the main checkout and all linked worktrees. Separate
-  clones have separate lists. Outside Git, it matches the exact physical folder.
-  Select a session to attach (or switch clients inside tmux), select **New session**
-  to open a shell at this worktree's root, or press Esc to cancel. With no matches it
-  opens the shell immediately. Run `herdr` from a shell and launch `claude`, `codex`,
-  or `agy` in its panes. Ghostty's configured split chords target tmux; standalone
-  Herdr defaults to Ctrl-B then `v` or `-` for splits.
+- **Multiplexers**: `zj [name]` runs `zellij attach --create` (default session `main`) for
+  general work; tuios is the other multiplexer. They never nest: `tuios` refuses to open inside
+  zellij and `zj` refuses inside tuios. Zed is provisioned as a cask, without managed settings.
 - **Navigation**: zoxide (`z`/`zi`, `j` alias).
 
 ## Everyday commands

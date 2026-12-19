@@ -13,6 +13,9 @@ Stack: plain zsh + **starship** (prompt) + **znap** (plugin manager, loading
 zsh-autosuggestions + zsh-syntax-highlighting). No Oh My Zsh. fzf drives Ctrl-R/Ctrl-T/Alt-C
 (wired in `config/60-tools.zsh`); modern CLI replacements (eza, bat, ripgrep, fd, delta) are
 provisioned via the Brewfile with guarded aliases in `config/70-aliases.zsh`.
+Multiplexers: **zellij** (`zj` = `zellij attach --create main`) and **tuios**. They are siblings,
+never nested: the `tuios` function refuses to open inside zellij and `zj` refuses inside tuios.
+Agent CLIs are not tied to either. No tmux.
 
 ## Load model
 
@@ -48,7 +51,6 @@ a `validator:` (shell command/script) that `tokens validate` runs; it never runs
 | A plugin                         | `config/40-plugins.zsh` (`znap source …`) |
 | An alias / function              | `config/70-aliases.zsh` / `80-functions.zsh` |
 | The prompt                       | `starship/starship.toml`               |
-| The tmux status bar / mouse / splits | `tmux/tmux.conf`                   |
 | Ghostty font / keybinds          | `ghostty/config.ghostty` (pick a theme with `ghostty +list-themes`) |
 | A provisioned tool/app           | `Brewfile`                             |
 | A dev tool / `mise run` task     | `mise.toml`                            |
@@ -119,18 +121,11 @@ ZDOTDIR=~/.config/zsh zsh -i -c 'alias ll; command -v starship'   # smoke-test a
 - **`claude` and `codex` are guarded Headroom wrappers.** They require the local proxy to
   pass `/readyz`, then set the provider-specific base URL for that process. Set
   `HEADROOM_OFF=1` for an intentional direct launch; help and version calls stay direct.
-  Inside Herdr (`HERDR_ENV=1`) or tmux (`$TMUX`), run in the current pane.
-  Elsewhere, `_tmux_attach_or_run` resumes a same-tool session with a matching starting
-  directory (worktree root or physical non-Git folder), prompts on multiple matches,
-  or creates one. `agy` shares this launch behavior and skips Headroom; print mode,
-  help/version and supported subcommands stay direct. `CLAUDE_TEAMS=1 claude` enables
-  experimental teams for that process. The configured teammate split workflow and
-  Ghostty split chords use tmux.
-- **`tmux-pick` groups linked worktrees.** Use tmux's session starting directory and
-  Git's absolute common directory to include sessions from the same repository.
-  Outside Git, match the exact physical directory. Offer existing sessions and a
-  fresh shell at the invoking worktree root, creating immediately on zero matches.
-  Inside tmux, switch the client. Launch `herdr` from a shell and run agents in its panes.
+  They launch in place, with no multiplexer wrapping. `CLAUDE_TEAMS=1 claude` enables
+  experimental teams for that process. `agy` is unwrapped.
+- **zellij and tuios never nest.** `tuios` (bare, `new`, `attach`) refuses while `$ZELLIJ`
+  is set; other tuios subcommands pass through. `zj` refuses while `TUIOS_ENV=1`.
+  Test: `zsh -f tests/agent-launch.zsh`.
 - **Some tool config lives outside this repo's substrate**: delta is wired as git pager via
   `git config --global` (`~/.gitconfig`) — not snapshot-protected; undo with
   `git config --global --unset`.

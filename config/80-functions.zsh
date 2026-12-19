@@ -161,97 +161,35 @@ toggle-headroom() {
   fi
 }
 
-# One row per session. A folder picker spans linked worktrees; an agent shortcut
-# resumes only its own sessions started at the invoking worktree root.
-_tmux_matches() {
-  local target="$1" tool="$2" common="" session_id name start session_common
-  if [[ -z "$tool" ]]; then
-    common="$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
+# zellij and tuios are sibling multiplexers, never nested: each refuses to open
+# inside the other. Agent CLIs run wherever they're launched.
+# zj — attach to the zellij session (default "main"), creating it if missing.
+zj() {
+  if [[ "${TUIOS_ENV:-}" == 1 ]]; then
+    print -ru2 -- "zj: not inside tuios; use a plain terminal tab"
+    return 1
   fi
-  while IFS=$'\t' read -r session_id name start; do
-    if [[ -n "$tool" ]]; then
-      [[ "$name" == "$tool"-* && "${start:A}" == "$target" ]] || continue
-    elif [[ "${start:A}" != "$target" ]]; then
-      [[ -n "$common" ]] || continue
-      session_common="$(git -C "$start" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || continue
-      [[ "${session_common:A}" == "${common:A}" ]] || continue
-    fi
-    print -r -- "$session_id"$'\t'"$name"$'\t'"$start"
-  done < <(tmux list-sessions -F $'#{session_id}\t#{session_name}\t#{session_path}' 2>/dev/null)
+  zellij attach --create "${1:-main}"
 }
 
-# tmux-pick — attach to this project's sessions or start a shell in this worktree.
-tmux-pick() {
-  if (( $# )); then print -u2 'usage: tmux-pick'; return 2; fi
-  local target row session_id
-  local -a matches
-  target="$(git rev-parse --show-toplevel 2>/dev/null)" || target="${PWD:A}"
-  matches=("${(@f)$(_tmux_matches "${target:A}" '')}")
-  if [[ -n "${matches[1]}" ]]; then
-    row="$(printf '%s\n' "${matches[@]}" $'new\tNew session' |
-      fzf +m --delimiter=$'\t' --with-nth=2.. --prompt='tmux session> ')" || return 1
-    session_id="${row%%$'\t'*}"
+# tuios — refuses to open its UI (bare, new, attach) inside zellij; control and
+# read-only subcommands (ls, keybinds, …) pass through.
+tuios() {
+  if (( ${+ZELLIJ} )) && [[ $# == 0 || "$1" == (new|attach) ]]; then
+    print -ru2 -- "tuios: not inside zellij (session ${ZELLIJ_SESSION_NAME:-?}); use a plain terminal tab"
+    return 1
   fi
-  if [[ -z "$session_id" || "$session_id" == new ]]; then
-    session_id="$(tmux new-session -dP -F '#{session_id}' -c "$target")" || return
-  fi
-  if [[ -n "${TMUX:-}" ]]; then
-    tmux switch-client -t "$session_id"
-  else
-    tmux attach-session -t "$session_id"
-  fi
-}
-
-_tmux_attach_or_run() {
-  local tool="$1" cmd="$2"
-  if [[ "${HERDR_ENV:-}" == 1 || -n "${TMUX:-}" ]] || ! command -v tmux >/dev/null 2>&1; then
-    eval "$cmd"
-    return
-  fi
-  local target session_id row base name lockfd
-  local -a matches
-  target="$(git rev-parse --show-toplevel 2>/dev/null)" || target="${PWD:A}"
-
-  # Serialize discovery and naming, including same-basename worktrees.
-  local lockfile="${TMPDIR:-/tmp}/tmux-attach-$UID-$tool.lock"
-  zmodload zsh/system && : >> "$lockfile" && zsystem flock -f lockfd "$lockfile" || return 1
-  {
-    matches=("${(@f)$(_tmux_matches "${target:A}" "$tool")}")
-    if [[ -z "${matches[1]}" ]]; then
-      base="${target:t}"
-      base="${base//[^A-Za-z0-9_-]/-}"
-      name="$tool-$base"
-      local i=2
-      while tmux has-session -t "=$name" 2>/dev/null; do
-        name="$tool-$base-$i"
-        (( i++ ))
-      done
-      session_id="$(tmux new-session -dP -F '#{session_id}' -s "$name" -c "$target" "$cmd")" || return
-    fi
-  } always {
-    exec {lockfd}>&-
-  }
-  if [[ -z "$session_id" ]]; then
-    row="$matches[1]"
-    if (( $#matches > 1 )); then
-      row="$(printf '%s\n' "${matches[@]}" | fzf +m --delimiter=$'\t' --with-nth=2.. --prompt="$tool session> ")" || return 1
-    fi
-    session_id="${row%%$'\t'*}"
-  fi
-  tmux attach-session -t "$session_id"
+  command tuios "$@"
 }
 
 # claude — wrapper that routes the CLI through the local Headroom proxy. Unlike
 # toggle-headroom (whole shell, manual), this guards claude specifically: it
 # checks the proxy is ready and sets ANTHROPIC_BASE_URL for the claude process
 # only (OPENAI_BASE_URL is a codex concern, not claude's). Proxy down => print
-# `headroom install status` and abort (never launches claude unrouted). Once
-# routed, launch goes through _tmux_attach_or_run: resumes the matching tmux
-# session for this directory if one's running, else starts one. Escape hatch:
-# HEADROOM_OFF=1 claude  runs direct, no check, no tmux. --version/--help skip it.
+# `headroom install status` and abort (never launches claude unrouted).
+# HEADROOM_OFF=1 claude  runs direct, no check. --version/--help skip it.
 # CLAUDE_TEAMS=1 claude  opt-in agent teams (experimental, multiplies token cost):
-# sets CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS for that process; teammates open as
-# tmux panes (teammateMode auto splits when inside tmux) and inherit the Headroom route.
+# sets CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS for that process; teammates inherit the Headroom route.
 claude() {
   [[ -n "$HEADROOM_OFF" ]] && { command claude "$@"; return; }
   case "$1" in
@@ -267,14 +205,13 @@ claude() {
     print -ru2 -- "     'headroom install apply --preset persistent-service --providers auto' if not deployed"
     return 1
   fi
-  local teams=""
-  [[ -n "$CLAUDE_TEAMS" ]] && teams="CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 "
-  _tmux_attach_or_run claude "${teams}ANTHROPIC_BASE_URL=http://127.0.0.1:$port command claude ${(q)@}"
+  local -a vars=("ANTHROPIC_BASE_URL=http://127.0.0.1:$port")
+  [[ -n "$CLAUDE_TEAMS" ]] && vars+=(CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1)
+  env "${vars[@]}" claude "$@"
 }
 
-# codex — same guarded Headroom routing as claude, using the proxy's OpenAI
-# endpoint, and the same tmux session resume/create via _tmux_attach_or_run.
-# HEADROOM_OFF=1 bypasses it (no proxy, no tmux); --version/--help stay direct.
+# codex — same guarded Headroom routing as claude, using the proxy's OpenAI endpoint.
+# HEADROOM_OFF=1 bypasses it (no proxy check); --version/--help stay direct.
 codex() {
   [[ -n "$HEADROOM_OFF" ]] && { command codex "$@"; return; }
   case "$1" in
@@ -290,19 +227,7 @@ codex() {
     print -ru2 -- "     'headroom install apply --preset persistent-service --providers auto' if not deployed"
     return 1
   fi
-  _tmux_attach_or_run codex "OPENAI_BASE_URL=http://127.0.0.1:$port/v1 command codex ${(q)@}"
-}
-
-# agy — Antigravity CLI, tmux session resume/create via _tmux_attach_or_run. No
-# Headroom routing (no known base-URL knob for agy), so no proxy check.
-# HEADROOM_OFF=1 bypasses tmux; --version/--help and non-interactive -p/--print
-# (and its --prompt alias) and subcommands stay direct.
-agy() {
-  [[ -n "$HEADROOM_OFF" ]] && { command agy "$@"; return; }
-  case "$1" in
-    -v|--version|-h|--help|-p|--print|--prompt|agent|agents|changelog|help) command agy "$@"; return ;;
-  esac
-  _tmux_attach_or_run agy "command agy ${(q)@}"
+  OPENAI_BASE_URL="http://127.0.0.1:$port/v1" command codex "$@"
 }
 
 # bentopdf — manage the BentoPDF Docker service (local PDF toolkit at localhost:3000).
@@ -486,7 +411,7 @@ logit() {
 }
 
 # cheat — keys/aliases/functions quick reference. Static text: update it when the
-# bindings in tmux/tmux.conf, ghostty/config.ghostty or 70-aliases.zsh change.
+# bindings in ghostty/config.ghostty or 70-aliases.zsh change.
 #   cheat            # everything
 #   cheat keys|aliases|funcs|work
 cheat() {
@@ -495,28 +420,18 @@ cheat() {
 
   if [[ $sec == (all|keys) ]]; then
     command cat <<'EOS'
-GHOSTTY (inside tmux; split/pane chords just send the tmux prefix C-b + key)
-  cmd+d then s        split right            (tmux prefix |)
-  cmd+d then v        split down             (tmux prefix -)
-  cmd+alt+arrows      move between panes     (tmux prefix + arrow)
-  cmd+shift+f         zoom/unzoom pane       (tmux prefix z)
-  cmd+shift+e         spread panes evenly    (tmux prefix E)
+GHOSTTY
   cmd+t / cmd+w       new tab / close surface
   cmd+shift+left/right  previous / next Ghostty tab
   cmd+`               quick terminal (global)
 
-TMUX (prefix = C-b; new panes open in the current directory)
-  prefix |  /  -      split right / down
-  prefix arrows       select pane
-  prefix z            zoom pane          prefix E  spread evenly
-  prefix c            new window         prefix n / p  next / previous window
-  prefix d            detach (claude/codex/agy sessions resume on relaunch)
-  prefix [            copy mode (q quits)
-  prefix t / v / h    layout: tiled / lead left + agents right / lead top + agents below
-  prefix S            toggle synchronize-panes (type into all panes)
-  alt+arrows          select pane (no prefix)   ctrl+alt+arrows  resize pane
-  mouse               click pane/window, drag border to resize, wheel scrolls,
-                      drag-select copies (hold Option to bypass tmux)
+ZELLIJ (zj = attach/create "main"; bottom bar lists modes)
+  ctrl+p then r / d   split right / down     ctrl+p then f  fullscreen pane
+  alt+n               new pane               alt+arrows     move between panes
+  ctrl+t then n       new tab                ctrl+o then d  detach
+
+TUIOS (sibling of zellij: tuios refuses inside zellij, zj refuses inside tuios)
+  tuios keybinds list   every binding        tuios ls  sessions
 
 SHELL (fzf)
   Ctrl-R              fuzzy history      Ctrl-T  fuzzy file insert
@@ -545,10 +460,10 @@ FUNCTIONS
   benchmark <cmd…>    hyperfine with warmup
   logit [-p] [-n slug] <cmd…>  capture output to ~/.cache/captures; logit -l = newest
   toggle-headroom     route Anthropic/OpenAI via the Headroom proxy; again = unset
-  tmux-pick           attach across linked worktrees or start a shell in this worktree
-  herdr               open Herdr, then launch agents in its panes
-  claude codex agy    run in a Herdr/tmux pane or resume tmux (HEADROOM_OFF=1 = direct)
-  CLAUDE_TEAMS=1 claude  opt-in agent teams; split-pane workflow uses tmux
+  zj [name]           zellij attach --create (default session "main"); refused inside tuios
+  tuios               refuses to open (bare/new/attach) inside zellij
+  claude codex        route via Headroom proxy, abort if it's down (HEADROOM_OFF=1 = direct)
+  CLAUDE_TEAMS=1 claude  opt-in agent teams
   tokens [list|show|set <name>|validate [name]]  keychain-backed API tokens
   bentopdf start|stop|update|status  PDF tool container
 EOS
