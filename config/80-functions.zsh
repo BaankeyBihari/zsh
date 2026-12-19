@@ -162,7 +162,8 @@ toggle-headroom() {
 }
 
 # zellij and tuios are sibling multiplexers, never nested: each refuses to open
-# inside the other. Agent CLIs run wherever they're launched.
+# inside the other. Agent CLIs (claude, codex, agy) open in tuios when launched
+# from a plain terminal, and run in place inside tuios or zellij (see _agent_tuios_ok).
 # zj — attach to the zellij session (default "main"), creating it if missing.
 zj() { zellij attach --create "${1:-main}"; }
 
@@ -188,52 +189,90 @@ tuios() {
   command tuios "$@"
 }
 
-# claude — wrapper that routes the CLI through the local Headroom proxy. Unlike
-# toggle-headroom (whole shell, manual), this guards claude specifically: it
-# checks the proxy is ready and sets ANTHROPIC_BASE_URL for the claude process
-# only (OPENAI_BASE_URL is a codex concern, not claude's). Proxy down => print
-# `headroom install status` and abort (never launches claude unrouted).
-# HEADROOM_OFF=1 claude  runs direct, no check. --version/--help skip it.
+_agent_tty() { [[ -t 0 && -t 1 ]]; }
+
+# _agent_tuios_ok <args…> — true when an agent call with these args should open in
+# tuios: not already inside tuios or zellij, on a TTY, and interactive. Interactive
+# means no -p/--print/--prompt anywhere and a first arg that is empty, a flag (not
+# -h/-v), a multi-word prompt, or resume/fork. Any other first word is taken as a
+# subcommand (`mcp list`, `exec`, `doctor`) and runs in place, so no output is lost.
+# `command claude …` skips every wrapper.
+_agent_tuios_ok() {
+  [[ "${TUIOS_ENV:-}" != 1 ]] && (( ! ${+ZELLIJ} )) && _agent_tty || return 1
+  [[ "$1" == (-v|--version|-h|--help) ]] && return 1
+  (( ${argv[(I)(-p|--print|--prompt)]} )) && return 1
+  [[ $# == 0 || "$1" == -* || "$1" == *[[:space:]]* || "$1" == (resume|fork) ]]
+}
+
+# _agent_in_tuios <name> <cmd…> — open cmd (absolute path, env already set, so the
+# daemon's environment never matters) in a new window of the tuios session named
+# after this repo (git toplevel, else $PWD), creating the session if missing, then attach.
+_agent_in_tuios() {
+  local name=$1 root s
+  shift
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
+  # ponytail: repos with the same basename share a session; key on the full path if that bites.
+  s=${${root:t}//[^A-Za-z0-9_-]/-}
+  s=${s:-agents}
+  command tuios new "$s" --detach >/dev/null 2>&1 # fails harmlessly when it already exists
+  command tuios new-window -s "$s" --cwd "$PWD" "$name" -- "$@" >/dev/null || return
+  command tuios attach "$s"
+}
+
+# _headroom_check <tool> — true when the local Headroom proxy passes /readyz; on
+# failure prints `headroom install status` and fix hints, and the caller aborts.
+_headroom_check() {
+  local port="${HEADROOM_PORT:-8787}"
+  [[ $port == <-> ]] || { print -ru2 -- "HEADROOM_PORT must be numeric: $port"; return 1; }
+  curl -fsS --connect-timeout 1 --max-time 2 "http://127.0.0.1:$port/readyz" >/dev/null 2>&1 && return
+  print -ru2 -- "headroom proxy down (http://127.0.0.1:$port/readyz) — $1 launch aborted"
+  print -ru2 -- "--- headroom install status ---"
+  headroom install status >&2
+  print -ru2 -- "fix: 'headroom install start' if stopped, or"
+  print -ru2 -- "     'headroom install apply --preset persistent-service --providers auto' if not deployed"
+  return 1
+}
+
+# claude — routes the CLI through the local Headroom proxy: checks the proxy is
+# ready and sets ANTHROPIC_BASE_URL for the claude process only. Proxy down =>
+# abort (never launches claude unrouted). Then opens in tuios per _agent_tuios_ok.
+# HEADROOM_OFF=1 claude  skips the proxy check and route (tuios rule still applies).
 # CLAUDE_TEAMS=1 claude  opt-in agent teams (experimental, multiplies token cost):
 # sets CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS for that process; teammates inherit the Headroom route.
+# --version/--help run direct.
 claude() {
-  [[ -n "$HEADROOM_OFF" ]] && { command claude "$@"; return; }
   case "$1" in
     -v|--version|-h|--help) command claude "$@"; return ;;
   esac
-  local port="${HEADROOM_PORT:-8787}"
-  [[ $port == <-> ]] || { print -ru2 -- "HEADROOM_PORT must be numeric: $port"; return 1; }
-  if ! curl -fsS --connect-timeout 1 --max-time 2 "http://127.0.0.1:$port/readyz" >/dev/null 2>&1; then
-    print -ru2 -- "headroom proxy down (http://127.0.0.1:$port/readyz) — claude launch aborted"
-    print -ru2 -- "--- headroom install status ---"
-    headroom install status >&2
-    print -ru2 -- "fix: 'headroom install start' if stopped, or"
-    print -ru2 -- "     'headroom install apply --preset persistent-service --providers auto' if not deployed"
-    return 1
+  local -a cmd=(env)
+  if [[ -z "$HEADROOM_OFF" ]]; then
+    _headroom_check claude || return 1
+    cmd+=("ANTHROPIC_BASE_URL=http://127.0.0.1:${HEADROOM_PORT:-8787}")
   fi
-  local -a vars=("ANTHROPIC_BASE_URL=http://127.0.0.1:$port")
-  [[ -n "$CLAUDE_TEAMS" ]] && vars+=(CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1)
-  env "${vars[@]}" claude "$@"
+  [[ -n "$CLAUDE_TEAMS" ]] && cmd+=(CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1)
+  cmd+=("${commands[claude]:-claude}" "$@")
+  if _agent_tuios_ok "$@"; then _agent_in_tuios claude "${cmd[@]}"; else "${cmd[@]}"; fi
 }
 
-# codex — same guarded Headroom routing as claude, using the proxy's OpenAI endpoint.
-# HEADROOM_OFF=1 bypasses it (no proxy check); --version/--help stay direct.
+# codex — same guarded Headroom routing as claude, using the proxy's OpenAI endpoint,
+# and the same tuios rule. HEADROOM_OFF=1 skips the proxy; --version/--help run direct.
 codex() {
-  [[ -n "$HEADROOM_OFF" ]] && { command codex "$@"; return; }
   case "$1" in
     -v|--version|-h|--help) command codex "$@"; return ;;
   esac
-  local port="${HEADROOM_PORT:-8787}"
-  [[ $port == <-> ]] || { print -ru2 -- "HEADROOM_PORT must be numeric: $port"; return 1; }
-  if ! curl -fsS --connect-timeout 1 --max-time 2 "http://127.0.0.1:$port/readyz" >/dev/null 2>&1; then
-    print -ru2 -- "headroom proxy down (http://127.0.0.1:$port/readyz) — codex launch aborted"
-    print -ru2 -- "--- headroom install status ---"
-    headroom install status >&2
-    print -ru2 -- "fix: 'headroom install start' if stopped, or"
-    print -ru2 -- "     'headroom install apply --preset persistent-service --providers auto' if not deployed"
-    return 1
+  local -a cmd=(env)
+  if [[ -z "$HEADROOM_OFF" ]]; then
+    _headroom_check codex || return 1
+    cmd+=("OPENAI_BASE_URL=http://127.0.0.1:${HEADROOM_PORT:-8787}/v1")
   fi
-  OPENAI_BASE_URL="http://127.0.0.1:$port/v1" command codex "$@"
+  cmd+=("${commands[codex]:-codex}" "$@")
+  if _agent_tuios_ok "$@"; then _agent_in_tuios codex "${cmd[@]}"; else "${cmd[@]}"; fi
+}
+
+# agy — Antigravity CLI, no Headroom routing; opens in tuios per _agent_tuios_ok.
+agy() {
+  local -a cmd=("${commands[agy]:-agy}" "$@")
+  if _agent_tuios_ok "$@"; then _agent_in_tuios agy "${cmd[@]}"; else "${cmd[@]}"; fi
 }
 
 # bentopdf — manage the BentoPDF Docker service (local PDF toolkit at localhost:3000).
@@ -470,7 +509,8 @@ FUNCTIONS
   zj [name]           zellij attach --create (default session "main"); refused inside tuios
   tuios               refuses to open (bare/new/attach) inside zellij
   zellij              refuses to open a session inside tuios (ls/action/kill pass)
-  claude codex        route via Headroom proxy, abort if it's down (HEADROOM_OFF=1 = direct)
+  claude codex        route via Headroom proxy, abort if it's down (HEADROOM_OFF=1 = skip proxy)
+  claude codex agy    open in repo-named tuios session; in place inside tuios/zellij, -p, subcommands
   CLAUDE_TEAMS=1 claude  opt-in agent teams
   tokens [list|show|set <name>|validate [name]]  keychain-backed API tokens
   bentopdf start|stop|update|status  PDF tool container

@@ -72,8 +72,11 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   unset), `claude` / `codex` (wrappers: check the proxy's `/readyz`, then route
   through it via `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL`; abort with `headroom
   install status` if the proxy is down — `HEADROOM_OFF=1` bypasses,
-  `--version`/`--help` skip the check. They launch in place.
-  `CLAUDE_TEAMS=1 claude` enables experimental agent teams), `bentopdf start|stop|update|status`
+  `--version`/`--help` skip the check.
+  `CLAUDE_TEAMS=1 claude` enables experimental agent teams), `claude` / `codex` / `agy`
+  open in a new window of the repo-named tuios session when launched from a plain terminal,
+  and run in place inside tuios or zellij, in pipes, with `-p`/`--print`, or for subcommands
+  like `mcp list` (`command claude` skips the wrappers), `bentopdf start|stop|update|status`
   (manages the `bentopdf-service` Docker container, port 3000; `start` creates
   it on first run with `--restart unless-stopped`, `update` pulls the latest
   image and recreates it), `tokens list|show NAME|set NAME|validate [NAME]` (view

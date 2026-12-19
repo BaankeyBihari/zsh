@@ -15,7 +15,8 @@ zsh-autosuggestions + zsh-syntax-highlighting). No Oh My Zsh. fzf drives Ctrl-R/
 provisioned via the Brewfile with guarded aliases in `config/70-aliases.zsh`.
 Multiplexers: **zellij** (`zj` = `zellij attach --create main`) and **tuios**. They are siblings,
 never nested: the `tuios` function refuses to open inside zellij and the `zellij` function (so `zj`) refuses inside tuios.
-Agent CLIs are not tied to either. No tmux.
+Agent CLIs (claude, codex, agy) open in tuios from a plain terminal and run in place inside
+tuios or zellij. No tmux.
 
 ## Load model
 
@@ -123,9 +124,16 @@ ZDOTDIR=~/.config/zsh zsh -i -c 'alias ll; command -v starship'   # smoke-test a
   option exists.
 - **`claude` and `codex` are guarded Headroom wrappers.** They require the local proxy to
   pass `/readyz`, then set the provider-specific base URL for that process. Set
-  `HEADROOM_OFF=1` for an intentional direct launch; help and version calls stay direct.
-  They launch in place, with no multiplexer wrapping. `CLAUDE_TEAMS=1 claude` enables
-  experimental teams for that process. `agy` is unwrapped.
+  `HEADROOM_OFF=1` to skip the proxy; help and version calls stay direct.
+  `CLAUDE_TEAMS=1 claude` enables experimental teams for that process.
+- **claude, codex and agy open in tuios from a plain terminal.** On a TTY, outside tuios and
+  zellij, an interactive call opens a new window in the tuios session named after the repo
+  (git toplevel basename, else `$PWD`), creating it if missing, then attaches. The window runs
+  the absolute binary with the Headroom env already set, so it never re-enters the wrapper.
+  They run in place inside tuios (`TUIOS_ENV=1`) or zellij, without a TTY, with
+  `-p`/`--print`/`--prompt`, or when the first argument is a subcommand (`mcp`, `exec`, …;
+  only `resume`/`fork`, flags and multi-word prompts count as interactive).
+  `command claude …` skips every wrapper.
 - **zellij and tuios never nest.** `tuios` (bare, `new`, `attach`) refuses while `$ZELLIJ`
   is set; `zellij` (bare, session/layout flags, `attach`, `watch`, `options`, `terminal`, so also
   `zj`) refuses while `TUIOS_ENV=1`. Other subcommands of both pass through.
