@@ -58,7 +58,7 @@ a `validator:` (shell command/script) that `tokens validate` runs; it never runs
 | tuios theme / startup            | `tuios/config.toml` (installed to `~/.config/tuios/config.toml`; not `tuios config edit`) |
 | A provisioned tool/app           | `Brewfile`                             |
 | A dev tool / `mise run` task     | `mise.toml`                            |
-| A global language runtime (python/node/go) | `mise/global.toml` (installed to `~/.config/mise/config.toml`; not `mise use -g`) |
+| A global runtime/toolchain (python/node/go/uv/rust) | `mise/global.toml` (installed to `~/.config/mise/config.toml`; not `mise use -g`) |
 | Global `mani` tasks (sync, create/pull/push/rebase/clean-work) | `mani/tasks.yaml`                |
 | The `$HOME` stub or `ZDOTDIR`    | `home/zshenv`                          |
 | A derived value (`docker context`) or plain flag | `config/local-exports.zsh` (tracked — no literal secrets) |
@@ -75,9 +75,9 @@ repo does not take effect until `install.sh` re-runs — `doctor.sh` reports any
 ## Commands
 
 ```sh
-bin/install.sh              # apply repo state — snapshot → brew → znap → copy config → mise install → doctor. Idempotent.
+bin/install.sh              # apply repo state — snapshot → brew → znap → copy config → mise install → uv/cargo tools → doctor. Idempotent.
 bin/install.sh --no-brew    # config copy only (skip Homebrew + Brewfile + mise install)
-bin/update.sh               # upgrade installed packages — snapshot → brew update/upgrade → bundle → uv tool upgrade → cargo tool upgrade → doctor.
+bin/update.sh               # upgrade installed packages — snapshot → brew update/upgrade → bundle → mise upgrade → uv tool upgrade → cargo tool upgrade → doctor.
 bin/update.sh --greedy      # also upgrade self-updating casks; --no-cleanup keeps old versions
 bin/snapshot.sh             # manual snapshot before risky edits; prints the timestamp
 bin/rollback.sh             # list snapshots
@@ -109,7 +109,7 @@ ZDOTDIR=~/.config/zsh zsh -i -c 'alias ll; command -v starship'   # smoke-test a
   installer, run `bin/snapshot.sh` first so rollback stays possible.
 - **`install.sh` provisions, `update.sh` upgrades — keep them separate.** `install.sh` only
   installs what's missing (so it stays fast and deterministic); use `bin/update.sh` to pull
-  newer versions of brew packages + uv/cargo tools. Caveat: snapshots capture **config only**, so
+  newer versions of brew packages, mise runtimes + uv/cargo tools. Caveat: snapshots capture **config only**, so
   `rollback.sh` does NOT undo a package upgrade — recover a bad brew upgrade with brew itself
   (`brew install foo@<version>`), not rollback.
 - **Add behaviour as a new `NN-*.zsh` fragment** — do not extend `config/.zshrc`'s loader.
@@ -190,6 +190,6 @@ global rules still apply via the live file, as in any repo — this copy is just
 ## Platform assumptions
 
 macOS + Apple Silicon (`/opt/homebrew`). Python tooling is uv (pyenv and fnm sunset in
-2026-09, conda in 2026-07). Language runtimes (python, node, go) come from mise (`mise/global.toml`);
-uv itself stays in the Brewfile because `install.sh` needs it before mise runs. Porting to Intel/Linux means generalizing the `brew shellenv` paths in
+2026-09, conda in 2026-07). Language runtimes and toolchains (python, node, go, uv, rust) come from mise (`mise/global.toml`,
+all at `latest`), not the Brewfile; `install.sh` runs the uv/cargo tool installs after `mise install`. Porting to Intel/Linux means generalizing the `brew shellenv` paths in
 `home/zshenv`.

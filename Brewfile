@@ -8,8 +8,7 @@ brew "starship"
 brew "zellij"            # terminal multiplexer; `zj` attaches or creates the main session
 brew "tuios"             # sibling multiplexer to zellij; never nested (guards in 80-functions.zsh)
 
-# Rust toolchain
-brew "rust"
+# Rust tooling — the toolchain itself (rust/cargo) comes from mise/global.toml.
 brew "cargo-update" # `cargo install-update --all` — upgrades cargo-installed binaries; wired in bin/update.sh
 
 # AWS — granted provides `assume`, which config/.zshenv aliases unconditionally.
@@ -35,8 +34,7 @@ brew "tldr"        # command cheatsheets
 brew "tree"
 brew "zoxide"   # smarter cd; provides `z`/`zi` (+ `j` alias) — init in config/60-tools.zsh
 
-# Python tooling
-brew "uv"
+# Python tooling — uv comes from mise/global.toml.
 brew "pipenv"
 
 # Containers — colima is the Docker Desktop-free runtime the docker CLI drives.
@@ -69,6 +67,7 @@ cask "ghostty"
 cask "font-meslo-lg-nerd-font"
 
 # Apps
+cask "obsidian"
 cask "sublime-text"
 cask "swift-quit"
 cask "thaw"

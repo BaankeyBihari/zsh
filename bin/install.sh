@@ -2,7 +2,7 @@
 # install.sh — apply this repo's shell config to the machine. Idempotent: re-running
 # only does work where reality differs from the desired state.
 #
-# Flow: snapshot → Homebrew → Brewfile → uv tools → cargo tools → znap → copy config → mise tools → prime → doctor.
+# Flow: snapshot → Homebrew → Brewfile → znap → copy config → mise tools → uv tools → cargo tools → prime → doctor.
 #
 # Flags:
 #   --no-brew          skip Homebrew + Brewfile + mise install steps (config copy only)
@@ -96,42 +96,6 @@ if [[ $DO_BREW -eq 1 ]]; then
   log "Applying Brewfile…"
   brew bundle --file="$REPO/Brewfile"
 
-  # --- 3b. uv tools ---
-  # Python CLIs with no Homebrew formula, installed via uv (provisioned above).
-  # Each entry is "<uv-package>:<cli-binary>" — equal except where the package
-  # publishes a differently-named command.
-  # gita: manage many git repos at once.
-  # nox: task automation / test matrices across Python versions.
-  # virtualenv: standalone venv creator.
-  # headroom-ai[all]: local Anthropic/OpenAI proxy that compresses context, with
-  #   all optional extras (ships the `headroom` command; see toggle-headroom).
-  # browser-use: browser automation CLI for AI agents.
-  # jarvislabs: Jarvis Labs GPU cloud CLI (ships the `jl` command).
-  # `uv tool install` is idempotent.
-  if command -v uv >/dev/null 2>&1; then
-    for entry in "gita:gita" "nox:nox" "virtualenv:virtualenv" "headroom-ai[all]:headroom" "browser-use:browser-use" "jarvislabs:jl"; do
-      pkg="${entry%%:*}"
-      cli="${entry##*:}"
-      if command -v "$cli" >/dev/null 2>&1; then
-        log "uv tool present: $pkg"
-      else
-        log "Installing uv tool: $pkg"
-        uv tool install "$pkg"
-      fi
-    done
-  fi
-
-  # --- 3c. cargo tools ---
-  # Rust CLIs with no Homebrew formula, installed via cargo (provisioned above).
-  # bws: Bitwarden Secrets Manager CLI. `--locked` pins to the crate's Cargo.lock.
-  if command -v cargo >/dev/null 2>&1; then
-    if command -v bws >/dev/null 2>&1; then
-      log "cargo tool present: bws"
-    else
-      log "Installing cargo tool: bws"
-      cargo install bws --locked
-    fi
-  fi
 else
   warn "Skipping Homebrew/Brewfile (--no-brew)"
 fi
@@ -253,6 +217,50 @@ log "rebuilt ~/.config/zsh/zsh.d (fragments copied)"
 if [[ $DO_BREW -eq 1 ]] && command -v mise >/dev/null 2>&1; then
   log "Installing global mise tools…"
   mise -C "$HOME" install || warn "mise install reported issues."
+fi
+
+# uv and cargo come from mise (5b). A fresh machine's bash has no ~/.zshenv yet, so put the
+# shims on PATH here instead of relying on the shell profile.
+if [[ $DO_BREW -eq 1 ]]; then
+  MISE_SHIMS="${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims"
+  [[ ":$PATH:" == *":$MISE_SHIMS:"* ]] || export PATH="$MISE_SHIMS:$PATH"
+
+  # --- 5c. uv tools ---
+  # Python CLIs with no Homebrew formula, installed via uv (mise-provisioned in 5b).
+  # Each entry is "<uv-package>:<cli-binary>" — equal except where the package
+  # publishes a differently-named command.
+  # gita: manage many git repos at once.
+  # nox: task automation / test matrices across Python versions.
+  # virtualenv: standalone venv creator.
+  # headroom-ai[all]: local Anthropic/OpenAI proxy that compresses context, with
+  #   all optional extras (ships the `headroom` command; see toggle-headroom).
+  # browser-use: browser automation CLI for AI agents.
+  # jarvislabs: Jarvis Labs GPU cloud CLI (ships the `jl` command).
+  # `uv tool install` is idempotent.
+  if command -v uv >/dev/null 2>&1; then
+    for entry in "gita:gita" "nox:nox" "virtualenv:virtualenv" "headroom-ai[all]:headroom" "browser-use:browser-use" "jarvislabs:jl"; do
+      pkg="${entry%%:*}"
+      cli="${entry##*:}"
+      if command -v "$cli" >/dev/null 2>&1; then
+        log "uv tool present: $pkg"
+      else
+        log "Installing uv tool: $pkg"
+        uv tool install "$pkg"
+      fi
+    done
+  fi
+
+  # --- 5d. cargo tools ---
+  # Rust CLIs with no Homebrew formula, installed via cargo (mise-provisioned in 5b).
+  # bws: Bitwarden Secrets Manager CLI. `--locked` pins to the crate's Cargo.lock.
+  if command -v cargo >/dev/null 2>&1; then
+    if command -v bws >/dev/null 2>&1; then
+      log "cargo tool present: bws"
+    else
+      log "Installing cargo tool: bws"
+      cargo install bws --locked
+    fi
+  fi
 fi
 
 # --- 6. prime plugins ---

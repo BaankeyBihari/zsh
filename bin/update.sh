@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# update.sh — freshen what's already installed: Homebrew packages, uv tools, cargo tools.
+# update.sh — freshen what's already installed: Homebrew packages, mise tools, uv tools, cargo tools.
 #
 # Distinct from install.sh on purpose: install PROVISIONS (bring the machine up to match
 # the repo — installs what's missing, never upgrades). update UPGRADES (pull newer
@@ -12,7 +12,7 @@
 # version, e.g. `brew install foo@1.2`), NOT bin/rollback.sh. The snapshot taken here
 # protects your config during the run; it does not roll packages back.
 #
-# Flow: snapshot → brew update → brew upgrade → brew bundle → uv tool upgrade → cargo tool upgrade → doctor.
+# Flow: snapshot → brew update → brew upgrade → brew bundle → mise upgrade → uv tool upgrade → cargo tool upgrade → doctor.
 #
 # Flags:
 #   --no-snapshot   skip the config safety snapshot (NOT recommended)
@@ -76,7 +76,17 @@ else
   warn "Homebrew not found; skipping brew steps."
 fi
 
-# --- 3. uv tools ---
+# --- 3. mise tools ---
+# mise/global.toml tracks "latest"; only `mise upgrade` moves it. Runs from $HOME so a
+# project mise.toml in the caller's cwd can't interfere.
+if command -v mise >/dev/null 2>&1; then
+  log "Upgrading global mise tools…"
+  mise -C "$HOME" upgrade || warn "mise upgrade reported issues."
+else
+  warn "mise not found; skipping mise upgrades."
+fi
+
+# --- 4. uv tools ---
 if command -v uv >/dev/null 2>&1; then
   log "Upgrading uv tools…"
   uv tool upgrade --all || warn "uv tool upgrade reported issues."
@@ -84,7 +94,7 @@ else
   warn "uv not found; skipping uv tool upgrades."
 fi
 
-# --- 4. cargo tools ---
+# --- 5. cargo tools ---
 if command -v cargo >/dev/null 2>&1 && cargo install-update --help >/dev/null 2>&1; then
   log "Upgrading cargo tools…"
   cargo install-update --all || warn "cargo install-update reported issues."
@@ -92,7 +102,7 @@ else
   warn "cargo-update not found; skipping cargo tool upgrades."
 fi
 
-# --- 5. verify ---
+# --- 6. verify ---
 log "Running doctor…"
 bash "$REPO/bin/doctor.sh" || warn "doctor reported issues (see above)."
 

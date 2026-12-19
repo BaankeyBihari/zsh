@@ -1,9 +1,13 @@
 # Global mise config — copied to ~/.config/mise/config.toml by bin/install.sh, which then
-# runs `mise install`. Default language runtimes outside any project; a project's own
+# runs `mise install`. Default runtimes and toolchains outside any project; a project's own
 # mise.toml overrides these per directory. Edit here, not with `mise use -g` (that edits
-# the installed copy, which doctor.sh flags as drift). uv stays in the Brewfile only.
+# the installed copy, which doctor.sh flags as drift). Everything tracks "latest":
+# install.sh installs it, bin/update.sh moves it (`mise upgrade`). uv and rust live only
+# here, not in the Brewfile.
 
 [tools]
-python = "3.14.7"
-node = "26.13.1"
-go = "1.27.4"
+python = "latest"
+node = "latest"
+go = "latest"
+uv = "latest"
+rust = "latest"
