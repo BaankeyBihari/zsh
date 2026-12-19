@@ -164,12 +164,18 @@ toggle-headroom() {
 # zellij and tuios are sibling multiplexers, never nested: each refuses to open
 # inside the other. Agent CLIs run wherever they're launched.
 # zj — attach to the zellij session (default "main"), creating it if missing.
-zj() {
-  if [[ "${TUIOS_ENV:-}" == 1 ]]; then
-    print -ru2 -- "zj: not inside tuios; use a plain terminal tab"
+zj() { zellij attach --create "${1:-main}"; }
+
+# zellij — refuses to open a session (bare, session/layout flags, attach, watch,
+# options, terminal) inside tuios; control subcommands (ls, action, kill, …) and
+# -h/-V pass through.
+zellij() {
+  if [[ "${TUIOS_ENV:-}" == 1 ]] && [[ $# == 0 || "$1" == (attach|a|watch|w|options|terminal) ||
+    ( "$1" == -* && "$1" != (-h|--help|-V|--version) ) ]]; then
+    print -ru2 -- "zellij: not inside tuios; use a plain terminal tab"
     return 1
   fi
-  zellij attach --create "${1:-main}"
+  command zellij "$@"
 }
 
 # tuios — refuses to open its UI (bare, new, attach) inside zellij; control and
@@ -430,7 +436,7 @@ ZELLIJ (zj = attach/create "main"; bottom bar lists modes)
   alt+n               new pane               alt+arrows     move between panes
   ctrl+t then n       new tab                ctrl+o then d  detach
 
-TUIOS (sibling of zellij: tuios refuses inside zellij, zj refuses inside tuios)
+TUIOS (sibling of zellij: tuios refuses inside zellij, zellij/zj refuse inside tuios)
   tuios keybinds list   every binding        tuios ls  sessions
 
 SHELL (fzf)
@@ -462,6 +468,7 @@ FUNCTIONS
   toggle-headroom     route Anthropic/OpenAI via the Headroom proxy; again = unset
   zj [name]           zellij attach --create (default session "main"); refused inside tuios
   tuios               refuses to open (bare/new/attach) inside zellij
+  zellij              refuses to open a session inside tuios (ls/action/kill pass)
   claude codex        route via Headroom proxy, abort if it's down (HEADROOM_OFF=1 = direct)
   CLAUDE_TEAMS=1 claude  opt-in agent teams
   tokens [list|show|set <name>|validate [name]]  keychain-backed API tokens

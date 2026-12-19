@@ -14,7 +14,7 @@ zsh-autosuggestions + zsh-syntax-highlighting). No Oh My Zsh. fzf drives Ctrl-R/
 (wired in `config/60-tools.zsh`); modern CLI replacements (eza, bat, ripgrep, fd, delta) are
 provisioned via the Brewfile with guarded aliases in `config/70-aliases.zsh`.
 Multiplexers: **zellij** (`zj` = `zellij attach --create main`) and **tuios**. They are siblings,
-never nested: the `tuios` function refuses to open inside zellij and `zj` refuses inside tuios.
+never nested: the `tuios` function refuses to open inside zellij and the `zellij` function (so `zj`) refuses inside tuios.
 Agent CLIs are not tied to either. No tmux.
 
 ## Load model
@@ -124,7 +124,8 @@ ZDOTDIR=~/.config/zsh zsh -i -c 'alias ll; command -v starship'   # smoke-test a
   They launch in place, with no multiplexer wrapping. `CLAUDE_TEAMS=1 claude` enables
   experimental teams for that process. `agy` is unwrapped.
 - **zellij and tuios never nest.** `tuios` (bare, `new`, `attach`) refuses while `$ZELLIJ`
-  is set; other tuios subcommands pass through. `zj` refuses while `TUIOS_ENV=1`.
+  is set; `zellij` (bare, session/layout flags, `attach`, `watch`, `options`, `terminal`, so also
+  `zj`) refuses while `TUIOS_ENV=1`. Other subcommands of both pass through.
   Test: `zsh -f tests/agent-launch.zsh`.
 - **Some tool config lives outside this repo's substrate**: delta is wired as git pager via
   `git config --global` (`~/.gitconfig`) — not snapshot-protected; undo with

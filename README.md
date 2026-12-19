@@ -80,7 +80,7 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   for tokens without one).
 - **Multiplexers**: `zj [name]` runs `zellij attach --create` (default session `main`) for
   general work; tuios is the other multiplexer. They never nest: `tuios` refuses to open inside
-  zellij and `zj` refuses inside tuios. Zed is provisioned as a cask, without managed settings.
+  zellij and `zellij` (so `zj`) refuses inside tuios. Zed is provisioned as a cask, without managed settings.
 - **Navigation**: zoxide (`z`/`zi`, `j` alias).
 
 ## Everyday commands
