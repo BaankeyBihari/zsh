@@ -120,6 +120,11 @@
 [appearance]
 theme = "catppuccin_mocha"
 
+# alt+left/right go to zsh for word jumps; alt+up/down still move pane focus.
+[keybindings.terminal_mode]
+terminal_focus_left = []
+terminal_focus_right = []
+
 [screenshot]
 font_family = "MesloLGS Nerd Font Mono"
 

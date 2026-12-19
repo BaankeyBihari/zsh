@@ -18,6 +18,9 @@ setopt EXTENDED_GLOB
 setopt NO_CASE_GLOB
 setopt NUMERIC_GLOB_SORT
 
+# Line editor: emacs keymap. Without this zsh picks vi mode because EDITOR is nvim.
+bindkey -e
+
 # Misc
 setopt INTERACTIVE_COMMENTS
 setopt NO_BEEP

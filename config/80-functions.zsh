@@ -431,13 +431,14 @@ GHOSTTY
   cmd+shift+left/right  previous / next Ghostty tab
   cmd+`               quick terminal (global)
 
-ZELLIJ (zj = attach/create "main"; bottom bar lists modes)
+ZELLIJ (zj = attach/create "main"; starts locked: ctrl+g to unlock/lock)
   ctrl+p then r / d   split right / down     ctrl+p then f  fullscreen pane
   alt+n               new pane               alt+arrows     move between panes
   ctrl+t then n       new tab                ctrl+o then d  detach
 
 TUIOS (sibling of zellij: tuios refuses inside zellij, zellij/zj refuse inside tuios)
   tuios keybinds list   every binding        tuios ls  sessions
+  alt+up/down           move pane focus      (alt+left/right left to zsh word jumps)
 
 SHELL (fzf)
   Ctrl-R              fuzzy history      Ctrl-T  fuzzy file insert

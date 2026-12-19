@@ -8,8 +8,7 @@ quit-after-last-window-closed = true
 # Run 'ghostty +list-themes' in your terminal to see all options
 theme = Catppuccin Mocha
 background-opacity = 0.90
-background-blur = 90
-background-blur-radius = 20
+background-blur = 20
 
 # --- Typography ---
 font-family = "MesloLGS Nerd Font Mono"

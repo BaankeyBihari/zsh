@@ -78,6 +78,7 @@ theme "catppuccin-mocha"
 // Default: normal
 //
 // default_mode "locked"
+default_mode "locked"
 
 // Choose the path to the default shell that zellij will use for opening new panes
 // Default: $SHELL
@@ -351,11 +352,13 @@ theme "catppuccin-mocha"
 // Default: true
 //
 // show_startup_tips false
+show_startup_tips false
 
 // Whether to show release notes on first version run
 // Default: true
 //
 // show_release_notes false
+show_release_notes false
 
 // Whether to offer the desktop integration setup screen when a new session starts
 // Default: true
