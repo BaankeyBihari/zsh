@@ -3,8 +3,10 @@
 # Called automatically by install.sh; also runnable standalone before risky edits.
 #
 # Captures: ~/.zshenv ~/.zshrc ~/.zprofile ~/.config/zsh/ ~/.config/starship.toml
-#           ~/.config/tokens/map.yaml ~/.config/mise/config.toml ~/Library/Application Support/com.mitchellh.ghostty/config.ghostty
-# Writes:   snapshots/<ts>/{home/,config-zsh/,starship.toml,ghostty.config,tokens-map.yaml,mise-config.toml,manifest.json}
+#           ~/.config/tokens/map.yaml ~/.config/mise/config.toml ~/.config/zellij/config.kdl ~/.config/tuios/config.toml
+#           ~/Library/Application Support/com.mitchellh.ghostty/config.ghostty
+# Writes:   snapshots/<ts>/{home/,config-zsh/,starship.toml,ghostty.config,tokens-map.yaml,mise-config.toml,
+#           zellij-config.kdl,tuios-config.toml,manifest.json}
 #
 # Prints the snapshot timestamp on stdout (so callers can capture it).
 
@@ -45,6 +47,8 @@ capture_file "$HOME/.config/starship.toml" "$DEST/starship.toml" "config/starshi
 capture_file "$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty" "$DEST/ghostty.config" "ghostty/config.ghostty"
 capture_file "${XDG_CONFIG_HOME:-$HOME/.config}/tokens/map.yaml" "$DEST/tokens-map.yaml" "config/tokens/map.yaml"
 capture_file "${XDG_CONFIG_HOME:-$HOME/.config}/mise/config.toml" "$DEST/mise-config.toml" "config/mise/config.toml"
+capture_file "${XDG_CONFIG_HOME:-$HOME/.config}/zellij/config.kdl" "$DEST/zellij-config.kdl" "config/zellij/config.kdl"
+capture_file "${XDG_CONFIG_HOME:-$HOME/.config}/tuios/config.toml" "$DEST/tuios-config.toml" "config/tuios/config.toml"
 
 # Capture the whole ~/.config/zsh tree (files + symlinks) if it exists.
 if [[ -d "$HOME/.config/zsh" ]]; then

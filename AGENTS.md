@@ -52,6 +52,8 @@ a `validator:` (shell command/script) that `tokens validate` runs; it never runs
 | An alias / function              | `config/70-aliases.zsh` / `80-functions.zsh` |
 | The prompt                       | `starship/starship.toml`               |
 | Ghostty font / keybinds          | `ghostty/config.ghostty` (pick a theme with `ghostty +list-themes`) |
+| zellij theme / keybinds / plugins | `zellij/config.kdl` (installed to `~/.config/zellij/config.kdl`) |
+| tuios theme / startup            | `tuios/config.toml` (installed to `~/.config/tuios/config.toml`; not `tuios config edit`) |
 | A provisioned tool/app           | `Brewfile`                             |
 | A dev tool / `mise run` task     | `mise.toml`                            |
 | A global language runtime (python/node/go) | `mise/global.toml` (installed to `~/.config/mise/config.toml`; not `mise use -g`) |

@@ -110,6 +110,8 @@ restore "starship.toml" "$CONFIG_HOME/starship.toml"
 restore "ghostty.config" "$GHOSTTY_DIR/config.ghostty"
 restore "tokens-map.yaml" "$CONFIG_HOME/tokens/map.yaml"
 restore "mise-config.toml" "$CONFIG_HOME/mise/config.toml"
+restore "zellij-config.kdl" "$CONFIG_HOME/zellij/config.kdl"
+restore "tuios-config.toml" "$CONFIG_HOME/tuios/config.toml"
 
 if [[ -d "$SNAP/config-zsh" ]] && compgen -G "$SNAP/config-zsh/*" >/dev/null; then
   # Purge the current tree first so the restore is exact — no stale zsh.d/ fragments or

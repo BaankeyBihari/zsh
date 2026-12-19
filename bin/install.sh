@@ -186,6 +186,9 @@ mkdir -p "$CONFIG_HOME/mani"
 copy_file "$REPO/mani/tasks.yaml" "$CONFIG_HOME/mani/tasks.yaml"
 mkdir -p "$CONFIG_HOME/mise"
 copy_file "$REPO/mise/global.toml" "$CONFIG_HOME/mise/config.toml"
+mkdir -p "$CONFIG_HOME/zellij" "$CONFIG_HOME/tuios"
+copy_file "$REPO/zellij/config.kdl" "$CONFIG_HOME/zellij/config.kdl"
+copy_file "$REPO/tuios/config.toml" "$CONFIG_HOME/tuios/config.toml"
 
 # Token map: only the managed section (everything above `unmanaged:`) comes from the repo;
 # the user's `unmanaged:` section and anything after it is carried over byte-for-byte.

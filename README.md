@@ -28,6 +28,8 @@ config/    → ~/.config/zsh/                 (.zshrc + .zshenv drivers and loca
 starship/  → ~/.config/starship.toml
 ghostty/   → ~/Library/Application Support/com.mitchellh.ghostty/config.ghostty
              (font, tabs, quick terminal; splits live in zellij / tuios)
+zellij/    → ~/.config/zellij/config.kdl     (theme catppuccin-mocha, matching starship + Ghostty)
+tuios/     → ~/.config/tuios/config.toml     (theme catppuccin_mocha, tiled, daemon)
 mise/      → ~/.config/mise/config.toml    (global.toml: default python/node/go runtimes; `mise install` runs after the copy)
 mani/      → ~/.config/mani/tasks.yaml     (global sync/create-work/pull-work/push-work/rebase-work/clean-work tasks; worktrees live in Work/Work-<workspace>-<slug>/<repo> and are grouped in Gita as <workspace>-<slug>; imported by
              each project's own mani.yaml)
