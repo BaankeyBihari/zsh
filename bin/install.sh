@@ -2,10 +2,10 @@
 # install.sh — apply this repo's shell config to the machine. Idempotent: re-running
 # only does work where reality differs from the desired state.
 #
-# Flow: snapshot → Homebrew → Brewfile → uv tools → cargo tools → znap → copy config → prime → doctor.
+# Flow: snapshot → Homebrew → Brewfile → uv tools → cargo tools → znap → copy config → mise tools → prime → doctor.
 #
 # Flags:
-#   --no-brew          skip Homebrew + Brewfile steps (config copy only)
+#   --no-brew          skip Homebrew + Brewfile + mise install steps (config copy only)
 #   --no-snapshot      skip the safety snapshot (NOT recommended)
 #   --skip-prime       don't warm znap plugin clones
 
@@ -184,6 +184,8 @@ mkdir -p "$GHOSTTY_DIR"
 copy_file "$REPO/ghostty/config.ghostty" "$GHOSTTY_DIR/config.ghostty"
 mkdir -p "$CONFIG_HOME/mani"
 copy_file "$REPO/mani/tasks.yaml" "$CONFIG_HOME/mani/tasks.yaml"
+mkdir -p "$CONFIG_HOME/mise"
+copy_file "$REPO/mise/global.toml" "$CONFIG_HOME/mise/config.toml"
 
 # Token map: only the managed section (everything above `unmanaged:`) comes from the repo;
 # the user's `unmanaged:` section and anything after it is carried over byte-for-byte.
@@ -241,6 +243,14 @@ done
 safe_rmrf "$ZSHD"
 mv "$ZSHD_TMP" "$ZSHD"
 log "rebuilt ~/.config/zsh/zsh.d (fragments copied)"
+
+# --- 5b. mise tools ---
+# Install the global runtimes pinned in mise/global.toml (copied above). Runs from $HOME so
+# an untrusted project mise.toml in the caller's cwd can't interfere. Idempotent.
+if [[ $DO_BREW -eq 1 ]] && command -v mise >/dev/null 2>&1; then
+  log "Installing global mise tools…"
+  mise -C "$HOME" install || warn "mise install reported issues."
+fi
 
 # --- 6. prime plugins ---
 # Only when we have a TTY: priming spawns an interactive shell that sources

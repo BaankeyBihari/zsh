@@ -14,7 +14,7 @@ exec zsh
 `install.sh` snapshots the current config, installs Homebrew + everything in the `Brewfile`
 (zsh, git, starship, fzf, ripgrep, eza, bat, fd, delta, hyperfine, Ghostty,
 …), clones znap, copies the config into place (removing any stray pre-migration `~/.zshrc` —
-the snapshot keeps a copy), then runs `doctor.sh`. It's
+the snapshot keeps a copy), runs `mise install` for the global runtimes, then runs `doctor.sh`. It's
 idempotent — safe to re-run any time. Config is **copied**, not symlinked, so edits in this
 repo only take effect after you re-run `install.sh`.
 
@@ -28,6 +28,7 @@ config/    → ~/.config/zsh/                 (.zshrc + .zshenv drivers and loca
 starship/  → ~/.config/starship.toml
 ghostty/   → ~/Library/Application Support/com.mitchellh.ghostty/config.ghostty
              (font, tabs, quick terminal; splits live in zellij / tuios)
+mise/      → ~/.config/mise/config.toml    (global.toml: default python/node/go runtimes; `mise install` runs after the copy)
 mani/      → ~/.config/mani/tasks.yaml     (global sync/create-work/pull-work/push-work/rebase-work/clean-work tasks; worktrees live in Work/Work-<workspace>-<slug>/<repo> and are grouped in Gita as <workspace>-<slug>; imported by
              each project's own mani.yaml)
 Brewfile     provisioned tools/apps
@@ -100,6 +101,10 @@ call the `bin/` scripts; `mise run syntax|lint|fmt-check|check|startup` are the 
 (`check` = syntax + shellcheck + shfmt diff + `pre-commit run --all-files`; `mise run fmt` rewrites
 `bin/*.sh` with shfmt). `config/60-tools.zsh` runs `mise activate zsh`, so pinned
 tools and `[env]` load per directory in any repo with a mise config.
+Global runtimes (python, node, go) are pinned in `mise/global.toml`, installed as
+`~/.config/mise/config.toml`; edit the repo file and re-run `install.sh` rather than `mise use -g`
+(that edits the installed copy, which `doctor.sh` flags as drift). `~/.zshenv` puts mise's shims ahead of
+Homebrew, so scripts and GUI-spawned shells get the same versions. uv stays in the Brewfile.
 
 ## Pre-commit hooks
 

@@ -60,6 +60,7 @@ check_copy "$REPO/config/.zshrc" "$ZDOTDIR_TARGET/.zshrc"
 check_copy "$REPO/config/.zshenv" "$ZDOTDIR_TARGET/.zshenv"
 check_copy "$REPO/config/local-exports.zsh" "$ZDOTDIR_TARGET/local-exports.zsh"
 check_copy "$REPO/mani/tasks.yaml" "$CONFIG_HOME/mani/tasks.yaml"
+check_copy "$REPO/mise/global.toml" "$CONFIG_HOME/mise/config.toml"
 
 # Token map: only the managed section (above `unmanaged:`) must match the repo; the
 # unmanaged section is user-owned and never flagged. Each mapped service must exist in the keychain.

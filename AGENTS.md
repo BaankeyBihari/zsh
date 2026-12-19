@@ -23,7 +23,7 @@ zsh always reads `~/.zshenv` first. Ours is the only file placed in `$HOME` prop
 `ZDOTDIR=$XDG_CONFIG_HOME/zsh` and runs `brew shellenv`, so every other config file lives
 under `~/.config/zsh/`. Source order:
 
-1. `~/.zshenv` (→ `home/zshenv`) — XDG paths, `ZDOTDIR`, Homebrew PATH. Runs for **every** shell.
+1. `~/.zshenv` (→ `home/zshenv`) — XDG paths, `ZDOTDIR`, Homebrew PATH, mise shims ahead of it. Runs for **every** shell.
 2. `~/.zprofile` (→ `home/zprofile`) — login shells; intentionally minimal.
 3. `$ZDOTDIR/.zshenv` (→ `config/.zshenv`) — the granted `assume` alias; runs for every shell.
 4. `$ZDOTDIR/.zshrc` (→ `config/.zshrc`) — interactive driver. It sources the `NN-*.zsh`
@@ -54,6 +54,7 @@ a `validator:` (shell command/script) that `tokens validate` runs; it never runs
 | Ghostty font / keybinds          | `ghostty/config.ghostty` (pick a theme with `ghostty +list-themes`) |
 | A provisioned tool/app           | `Brewfile`                             |
 | A dev tool / `mise run` task     | `mise.toml`                            |
+| A global language runtime (python/node/go) | `mise/global.toml` (installed to `~/.config/mise/config.toml`; not `mise use -g`) |
 | Global `mani` tasks (sync, create/pull/push/rebase/clean-work) | `mani/tasks.yaml`                |
 | The `$HOME` stub or `ZDOTDIR`    | `home/zshenv`                          |
 | A derived value (`docker context`) or plain flag | `config/local-exports.zsh` (tracked — no literal secrets) |
@@ -70,8 +71,8 @@ repo does not take effect until `install.sh` re-runs — `doctor.sh` reports any
 ## Commands
 
 ```sh
-bin/install.sh              # apply repo state — snapshot → brew → znap → copy config → doctor. Idempotent.
-bin/install.sh --no-brew    # config copy only (skip Homebrew + Brewfile)
+bin/install.sh              # apply repo state — snapshot → brew → znap → copy config → mise install → doctor. Idempotent.
+bin/install.sh --no-brew    # config copy only (skip Homebrew + Brewfile + mise install)
 bin/update.sh               # upgrade installed packages — snapshot → brew update/upgrade → bundle → uv tool upgrade → cargo tool upgrade → doctor.
 bin/update.sh --greedy      # also upgrade self-updating casks; --no-cleanup keeps old versions
 bin/snapshot.sh             # manual snapshot before risky edits; prints the timestamp
@@ -172,5 +173,6 @@ global rules still apply via the live file, as in any repo — this copy is just
 ## Platform assumptions
 
 macOS + Apple Silicon (`/opt/homebrew`). Python tooling is uv (pyenv and fnm sunset in
-2026-09, conda in 2026-07). Porting to Intel/Linux means generalizing the `brew shellenv` paths in
+2026-09, conda in 2026-07). Language runtimes (python, node, go) come from mise (`mise/global.toml`);
+uv itself stays in the Brewfile because `install.sh` needs it before mise runs. Porting to Intel/Linux means generalizing the `brew shellenv` paths in
 `home/zshenv`.

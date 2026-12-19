@@ -3,7 +3,8 @@
 # Sole purpose:
 #   1. Define XDG paths.
 #   2. Point zsh at $XDG_CONFIG_HOME/zsh for every other config file.
-#   3. Prime $PATH with Homebrew so login + non-interactive shells see /opt/homebrew/bin.
+#   3. Prime $PATH with Homebrew so login + non-interactive shells see /opt/homebrew/bin,
+#      with mise shims ahead of it.
 #
 # Everything else lives under $ZDOTDIR. Do NOT add interactive niceties here; this file
 # is sourced for *every* zsh invocation, including scripts.
@@ -28,4 +29,11 @@ if [[ -z "$HOMEBREW_PREFIX" ]]; then
   elif [[ -x /usr/local/bin/brew ]]; then
     eval "$(/usr/local/bin/brew shellenv)"
   fi
+fi
+
+# mise shims ahead of Homebrew, so scripts, hooks and GUI-spawned shells (no `mise activate`)
+# resolve python/node/go to the same versions as an interactive shell. Guarded: children
+# inherit PATH, so prepend only once. Interactive shells still run `mise activate` (60-tools.zsh).
+if [[ ":$PATH:" != *":$XDG_DATA_HOME/mise/shims:"* ]]; then
+  export PATH="$XDG_DATA_HOME/mise/shims:$PATH"
 fi
