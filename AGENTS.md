@@ -13,7 +13,8 @@ Stack: plain zsh + **starship** (prompt) + **znap** (plugin manager, loading
 zsh-autosuggestions + zsh-syntax-highlighting). No Oh My Zsh. fzf drives Ctrl-R/Ctrl-T/Alt-C
 (wired in `config/60-tools.zsh`); modern CLI replacements (eza, bat, ripgrep, fd, delta) are
 provisioned via the Brewfile with guarded aliases in `config/70-aliases.zsh`.
-Multiplexers: **zellij** (`zj` = `zellij attach --create main`) and **tuios**. They are siblings,
+Multiplexers: **zellij** (`zj` / bare `zellij` = `zellij attach --create zellij-<folder>`) and **tuios**
+(bare `tuios` = `tuios attach tuios-<folder> -c`). They are siblings,
 never nested: the `tuios` function refuses to open inside zellij and the `zellij` function (so `zj`) refuses inside tuios.
 Agent CLIs (claude, codex, agy) open in tuios from a plain terminal and run in place inside
 tuios or zellij. No tmux.
@@ -127,13 +128,19 @@ ZDOTDIR=~/.config/zsh zsh -i -c 'alias ll; command -v starship'   # smoke-test a
   `HEADROOM_OFF=1` to skip the proxy; help and version calls stay direct.
   `CLAUDE_TEAMS=1 claude` enables experimental teams for that process.
 - **claude, codex and agy open in tuios from a plain terminal.** On a TTY, outside tuios and
-  zellij, an interactive call opens a new window in the tuios session named after the repo
-  (git toplevel basename, else `$PWD`), creating it if missing, then attaches. The window runs
+  zellij, an interactive call opens a new window in the tuios session `agent-<folder>`,
+  creating it if missing (a fresh session's default shell window is closed once the agent
+  window is up), then attaches. The window runs
   the absolute binary with the Headroom env already set, so it never re-enters the wrapper.
   They run in place inside tuios (`TUIOS_ENV=1`) or zellij, without a TTY, with
   `-p`/`--print`/`--prompt`, or when the first argument is a subcommand (`mcp`, `exec`, …;
   only `resume`/`fork`, flags and multi-word prompts count as interactive).
   `command claude …` skips every wrapper.
+- **Folder-named sessions.** `_session_name <prefix>` builds `<prefix>-<folder>`: folder is the
+  git toplevel's basename (else `$PWD`'s), leading dots stripped, other characters outside
+  `[A-Za-z0-9_-]` turned into `-`, `root` when nothing is left. Prefixes: `agent-` (claude/codex/agy),
+  `tuios-` (bare `tuios`), `zellij-` (bare `zellij`, `zj` without a name). Repos with the same
+  basename share a session.
 - **zellij and tuios never nest.** `tuios` (bare, `new`, `attach`) refuses while `$ZELLIJ`
   is set; `zellij` (bare, session/layout flags, `attach`, `watch`, `options`, `terminal`, so also
   `zj`) refuses while `TUIOS_ENV=1`. Other subcommands of both pass through.

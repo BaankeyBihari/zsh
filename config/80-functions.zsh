@@ -164,28 +164,47 @@ toggle-headroom() {
 # zellij and tuios are sibling multiplexers, never nested: each refuses to open
 # inside the other. Agent CLIs (claude, codex, agy) open in tuios when launched
 # from a plain terminal, and run in place inside tuios or zellij (see _agent_tuios_ok).
-# zj — attach to the zellij session (default "main"), creating it if missing.
-zj() { zellij attach --create "${1:-main}"; }
+# Bare launches open a session named after the folder (see _session_name):
+# tuios-<folder>, zellij-<folder>, and agent-<folder> for the agent CLIs.
+
+# _session_name <prefix> — prints <prefix>-<folder>: folder is the git toplevel's
+# basename (else $PWD's), leading dots stripped, other characters outside
+# [A-Za-z0-9_-] turned into -, and "root" when nothing is left.
+_session_name() {
+  local root s
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
+  # ponytail: repos with the same basename share a session; key on the full path if that bites.
+  s=${root:t}
+  s=${s#"${s%%[^.]*}"}
+  s=${s//[^A-Za-z0-9_-]/-}
+  print -r -- "$1-${s:-root}"
+}
+
+# zj [name] — attach to the zellij session (default zellij-<folder>), creating it if missing.
+zj() { zellij attach --create "${1:-$(_session_name zellij)}"; }
 
 # zellij — refuses to open a session (bare, session/layout flags, attach, watch,
 # options, terminal) inside tuios; control subcommands (ls, action, kill, …) and
-# -h/-V pass through.
+# -h/-V pass through. Bare zellij attaches to (or creates) zellij-<folder>.
 zellij() {
   if [[ "${TUIOS_ENV:-}" == 1 ]] && [[ $# == 0 || "$1" == (attach|a|watch|w|options|terminal) ||
     ( "$1" == -* && "$1" != (-h|--help|-V|--version) ) ]]; then
     print -ru2 -- "zellij: not inside tuios; use a plain terminal tab"
     return 1
   fi
+  (( $# )) || set -- attach --create "$(_session_name zellij)"
   command zellij "$@"
 }
 
 # tuios — refuses to open its UI (bare, new, attach) inside zellij; control and
-# read-only subcommands (ls, keybinds, …) pass through.
+# read-only subcommands (ls, keybinds, …) pass through. Bare tuios attaches to (or
+# creates) tuios-<folder>.
 tuios() {
   if (( ${+ZELLIJ} )) && [[ $# == 0 || "$1" == (new|attach) ]]; then
     print -ru2 -- "tuios: not inside zellij (session ${ZELLIJ_SESSION_NAME:-?}); use a plain terminal tab"
     return 1
   fi
+  (( $# )) || set -- attach "$(_session_name tuios)" -c
   command tuios "$@"
 }
 
@@ -205,17 +224,19 @@ _agent_tuios_ok() {
 }
 
 # _agent_in_tuios <name> <cmd…> — open cmd (absolute path, env already set, so the
-# daemon's environment never matters) in a new window of the tuios session named
-# after this repo (git toplevel, else $PWD), creating the session if missing, then attach.
+# daemon's environment never matters) in a new window of the tuios session
+# agent-<folder>, creating the session if missing, then attach. A session created
+# here loses its default shell window once the agent window is up.
 _agent_in_tuios() {
-  local name=$1 root s
+  local name=$1 s first=
   shift
-  root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
-  # ponytail: repos with the same basename share a session; key on the full path if that bites.
-  s=${${root:t}//[^A-Za-z0-9_-]/-}
-  s=${s:-agents}
-  command tuios new "$s" --detach >/dev/null 2>&1 # fails harmlessly when it already exists
+  s=$(_session_name agent)
+  # `new` fails harmlessly when the session already exists; only a fresh one has a window to drop.
+  if command tuios new "$s" --detach >/dev/null 2>&1; then
+    first=$(command tuios list-windows -s "$s" --json 2>/dev/null | jq -r '.windows[0].window_id // empty')
+  fi
   command tuios new-window -s "$s" --cwd "$PWD" "$name" -- "$@" >/dev/null || return
+  [[ -n "$first" ]] && command tuios close-window -s "$s" "$first" >/dev/null 2>&1
   command tuios attach "$s"
 }
 
@@ -470,7 +491,7 @@ GHOSTTY
   cmd+shift+left/right  previous / next Ghostty tab
   cmd+`               quick terminal (global)
 
-ZELLIJ (zj = attach/create "main"; starts locked: ctrl+g to unlock/lock)
+ZELLIJ (zj = attach/create zellij-<folder>; starts locked: ctrl+g to unlock/lock)
   ctrl+p then r / d   split right / down     ctrl+p then f  fullscreen pane
   alt+n               new pane               alt+arrows     move between panes
   ctrl+t then n       new tab                ctrl+o then d  detach
@@ -506,11 +527,11 @@ FUNCTIONS
   benchmark <cmd…>    hyperfine with warmup
   logit [-p] [-n slug] <cmd…>  capture output to ~/.cache/captures; logit -l = newest
   toggle-headroom     route Anthropic/OpenAI via the Headroom proxy; again = unset
-  zj [name]           zellij attach --create (default session "main"); refused inside tuios
-  tuios               refuses to open (bare/new/attach) inside zellij
-  zellij              refuses to open a session inside tuios (ls/action/kill pass)
+  zj [name]           zellij attach --create (default zellij-<folder>); refused inside tuios
+  tuios               bare = attach/create tuios-<folder>; refuses (bare/new/attach) inside zellij
+  zellij              bare = attach/create zellij-<folder>; refuses a session inside tuios (ls/action/kill pass)
   claude codex        route via Headroom proxy, abort if it's down (HEADROOM_OFF=1 = skip proxy)
-  claude codex agy    open in repo-named tuios session; in place inside tuios/zellij, -p, subcommands
+  claude codex agy    open in tuios session agent-<folder>; in place inside tuios/zellij, -p, subcommands
   CLAUDE_TEAMS=1 claude  opt-in agent teams
   tokens [list|show|set <name>|validate [name]]  keychain-backed API tokens
   bentopdf start|stop|update|status  PDF tool container

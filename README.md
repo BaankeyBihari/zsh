@@ -74,7 +74,7 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   install status` if the proxy is down — `HEADROOM_OFF=1` bypasses,
   `--version`/`--help` skip the check.
   `CLAUDE_TEAMS=1 claude` enables experimental agent teams), `claude` / `codex` / `agy`
-  open in a new window of the repo-named tuios session when launched from a plain terminal,
+  open in a new window of the tuios session `agent-<folder>` when launched from a plain terminal,
   and run in place inside tuios or zellij, in pipes, with `-p`/`--print`, or for subcommands
   like `mcp list` (`command claude` skips the wrappers), `bentopdf start|stop|update|status`
   (manages the `bentopdf-service` Docker container, port 3000; `start` creates
@@ -84,8 +84,10 @@ order, then `99-local.zsh`. To add config, drop a new numbered fragment in `conf
   last 4 chars, print one in full, or set one via hidden prompt +
   `security add-generic-password`; `validate` runs each token's `validator` from the map and warns
   for tokens without one).
-- **Multiplexers**: `zj [name]` runs `zellij attach --create` (default session `main`) for
-  general work; tuios is the other multiplexer. They never nest: `tuios` refuses to open inside
+- **Multiplexers**: `zj [name]` (and bare `zellij`) runs `zellij attach --create` for general work,
+  defaulting to session `zellij-<folder>`; bare `tuios` attaches to or creates `tuios-<folder>`.
+  The folder is the git repo root's name (else the current dir's), with leading dots stripped
+  (`.config` → `config`). They never nest: `tuios` refuses to open inside
   zellij and `zellij` (so `zj`) refuses inside tuios. Zed is provisioned as a cask, without managed settings.
 - **Navigation**: zoxide (`z`/`zi`, `j` alias).
 
