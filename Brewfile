@@ -69,10 +69,9 @@ cask "ghostty"
 cask "font-meslo-lg-nerd-font"
 
 # Apps
-cask "jordanbaird-ice"
-cask "maccy"
 cask "sublime-text"
 cask "swift-quit"
+cask "thaw"
 cask "zed"
 
 # Google Antigravity — agent orchestration platform, IDE, and terminal CLI.
