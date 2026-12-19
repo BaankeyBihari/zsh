@@ -6,7 +6,7 @@ quit-after-last-window-closed = true
 
 # --- Theme and Appearance ---
 # Run 'ghostty +list-themes' in your terminal to see all options
-theme = Red Sands
+theme = Catppuccin Mocha
 background-opacity = 0.90
 background-blur = 90
 background-blur-radius = 20
